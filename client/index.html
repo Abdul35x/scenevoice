@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SceneVoice - Describe Scene</title>
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #151a24; --panel2: #1b2230;
+    --text: #f4f6fb; --muted: #a7b0c2; --accent: #2f6bff;
+    --yellow: #ffd400; --amber: #f5a623; --green: #2ecc71;
+    --red: #ff5a5a; --border: #2a3347; --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); margin: 0;
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+           padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .logo { width: 34px; height: 34px; border-radius: 12px; flex: none;
+          background: linear-gradient(135deg, #2f6bff, #00c2ff);
+          display: flex; align-items: center; justify-content: center;
+          font-size: 18px; font-weight: 800; color: #fff; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  .badge { background: var(--amber); color: #1a1200; font-weight: 700;
+           padding: 5px 10px; border-radius: 999px; font-size: 12px; }
+  main { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 14px;
+         padding: 12px 16px 14px; max-width: 1280px; margin: 0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: minmax(0,1fr); } }
+  .card { background: var(--panel); border: 1px solid var(--border);
+          border-radius: var(--radius); padding: 12px; }
+  .card h2 { font-size: 15px; margin: 0 0 8px; color: var(--text); }
+  #preview, #camera { width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+          background: #222a3a; border-radius: 12px; display: block; }
+  #camera { display: none; margin-top: 12px; }
+  .btnrow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  button { font: inherit; cursor: pointer; border-radius: 12px;
+           border: 1px solid var(--border); background: var(--panel2);
+           color: var(--text); padding: 9px 14px; font-size: 15px;
+           font-weight: 600; min-height: 44px; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid #4da3ff; outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .hint { display: none; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  #status { align-self: flex-end; background: #123524; color: #7be2a8;
+            border: 1px solid #1f5c3d; padding: 6px 14px;
+            border-radius: 999px; font-size: 15px; font-weight: 700; }
+  #status.busy { background: #3a2f10; color: #ffd97b; border-color: #6b5518; }
+  #status.error { background: #3d1616; color: #ff9a9a; border-color: #7a2b2b; }
+  .actionrow { display: flex; gap: 10px; }
+  .actionrow button { flex: 1; }
+  #describe { min-height: 54px; font-size: 19px; font-weight: 800;
+              background: var(--yellow); color: #111; border: none;
+              border-radius: 14px; }
+  #talk { width: 64px; height: 64px; border-radius: 50%; margin: 2px auto 0;
+          background: var(--panel2); border: 3px solid var(--accent);
+          font-size: 28px; display: flex; align-items: center;
+          justify-content: center; }
+  #talk.listening { background: var(--accent); color: #fff;
+                    box-shadow: 0 0 0 10px rgba(47,107,255,.25); }
+  .talklabel { text-align: center; color: var(--muted); font-size: 13px;
+               margin-top: 4px; }
+  .typerow { display: flex; gap: 10px; }
+  #typed { flex: 1; font: inherit; font-size: 15px; padding: 10px;
+           border-radius: 12px; border: 1px solid var(--border);
+           background: var(--panel2); color: var(--text); min-width: 0; }
+  #sendtyped { background: var(--accent); color: #fff; border: none;
+               padding: 0 26px; font-weight: 800; }
+  .chips { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { background: var(--accent); color: #fff; font-weight: 700;
+          padding: 7px 11px; border-radius: 8px; font-size: 13px; }
+  .chip.dim { background: var(--panel2); color: var(--muted);
+              border: 1px solid var(--border); }
+  #heard { color: var(--muted); font-size: 14px; margin-top: 8px;
+           min-height: 19px; }
+  #transcript { font-size: 15px; line-height: 1.45; min-height: 44px;
+                white-space: pre-wrap; }
+  .audiorow { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  #stop { width: 44px; height: 44px; border-radius: 50%; flex: none;
+          font-size: 20px; }
+  #wave { flex: 1; display: flex; align-items: center; gap: 3px;
+          height: 40px; overflow: hidden; }
+  #wave span { flex: 1; background: var(--accent); border-radius: 2px;
+               min-height: 4px; opacity: .35; }
+  #wave.playing span { opacity: 1; animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scaleY(.45); } }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label { font-size: 13px; color: var(--muted); display: block;
+          margin-bottom: 6px; }
+  select { width: 100%; font: inherit; font-size: 14px; padding: 8px;
+           border-radius: 10px; background: var(--panel2);
+           color: var(--text); border: 1px solid var(--border); }
+  footer { display: none; }
+  /* Responsive hardening: every component fits every screen,
+     from a small phone to a wide monitor. Nothing may overflow
+     sideways; long words and status text wrap instead. */
+  html, body { max-width: 100%; overflow-x: hidden; }
+  img, video { max-width: 100%; }
+  #status { max-width: 100%; white-space: normal; text-align: center;
+            overflow-wrap: anywhere; }
+  .chip { overflow-wrap: anywhere; }
+  #transcript, #heard, .hint, .talklabel { overflow-wrap: anywhere; }
+  .btnrow button { flex: 1 1 140px; }
+  #handsfree { white-space: normal; line-height: 1.3; }
+  @media (max-width: 560px) {
+    header { padding: 12px 14px; gap: 10px; }
+    h1 { font-size: 24px; }
+    .logo { width: 38px; height: 38px; font-size: 20px; }
+    .badge { font-size: 13px; padding: 6px 10px; }
+    main { padding: 14px 12px 20px; gap: 14px; }
+    .card { padding: 14px; }
+    #describe { font-size: 20px; min-height: 64px; }
+    #handsfree { font-size: 18px !important; }
+    #talk { width: 80px; height: 80px; font-size: 34px; }
+    #transcript { font-size: 17px; }
+    #typed { font-size: 16px; }
+    #sendtyped { padding: 0 18px; }
+    .chip { font-size: 14px; padding: 8px 12px; }
+    footer { padding: 0 14px 18px; }
+  }
+  @media (max-width: 420px) {
+    .controls { grid-template-columns: 1fr; }
+    .typerow { flex-direction: column; }
+    #sendtyped { min-height: 52px; }
+    #preview, #camera { aspect-ratio: 3 / 4; }
+  }
+  @media (min-width: 1600px) {
+    main { max-width: 1440px; }
+  }
+  /* One screen, no page scrolling at any size. The layout is a
+     fixed-height app shell: header, then a main area that fills
+     the remaining viewport. The camera and transcript flex to
+     absorb spare height; only the transcript text itself may
+     scroll internally when a long description arrives. */
+  body { display: flex; flex-direction: column; min-height: 100dvh; }
+  header { flex: none; }
+  main { flex: 1; width: 100%; align-items: start; }
+  main > section.card { display: flex; flex-direction: column;
+                        min-height: 0; }
+  #preview, #camera { width: 100%; aspect-ratio: 4 / 3; }
+  main > section.card { position: relative; }
+  #livebadge { position: absolute; top: 46px; left: 24px; z-index: 3;
+    background: rgba(0,0,0,.65); color: #7be2a8; font-weight: 700;
+    font-size: 13px; padding: 6px 12px; border-radius: 999px; }
+  #camplaceholder { aspect-ratio: 4 / 3; display: flex;
+    align-items: center; justify-content: center; text-align: center;
+    background: #222a3a; border-radius: 12px; color: var(--muted);
+    font-size: 15px; line-height: 1.5; padding: 16px; }
+  .col { min-width: 0; }
+  #transcript { }
+  footer { flex: none; }
+  @media (max-width: 860px) {
+    main { grid-template-columns: minmax(0,1fr); }
+    /* Phone: hands-free is the primary path, so the hold-to-speak
+       mic and its labels give their space to intent, transcript
+       and controls. Everything stays on one screen. */
+    #handsfreehint { display: none; }
+    #talk { width: 52px; height: 52px; font-size: 24px; }
+    .talklabel { display: none; }
+    #status { font-size: 13px; padding: 5px 10px; }
+    .audiorow { margin-top: 6px; }
+    #wave { height: 26px; }
+    #stop { width: 38px; height: 38px; }
+    .chips { flex-wrap: nowrap; overflow-x: auto; }
+    .chip { white-space: nowrap; }
+    #heard { min-height: 0; margin-top: 6px; font-size: 13px; }
+    #describe { min-height: 48px; }
+    #handsfree { min-height: 48px !important; }
+    button { min-height: 42px; }
+    #typed { padding: 8px; }
+    .actionrow { position: sticky; bottom: 10px; z-index: 5;
+      background: var(--bg); padding: 8px 0; }
+    .actionrow button { min-height: 60px; font-size: 18px; }
+    .col { gap: 8px; }
+    #transcript { min-height: 30px; }
+    .controls label { display: none; }
+    .col { gap: 10px; }
+    #talk { width: 64px; height: 64px; font-size: 28px; }
+    .talklabel { margin-top: 4px; font-size: 14px; }
+    #describe { min-height: 56px; font-size: 19px; }
+    #handsfree { min-height: 52px !important; font-size: 17px !important; }
+    .card { padding: 12px; }
+    .card h2 { margin-bottom: 8px; font-size: 16px; }
+    #transcript { min-height: 0; font-size: 16px; }
+    .hint { display: none; }
+    footer { display: none; }
+    header { padding: 10px 14px; }
+    h1 { font-size: 22px; }
+    .logo { width: 34px; height: 34px; font-size: 18px; }
+    .badge { font-size: 12px; padding: 5px 9px; }
+    main { padding: 10px 12px 12px; gap: 10px; }
+    button { min-height: 46px; padding: 10px 14px; font-size: 15px; }
+    .controls { grid-template-columns: 1fr 1fr; }
+    .typerow { flex-direction: row; }
+    #sendtyped { min-height: 46px; }
+    select { padding: 9px; font-size: 15px; }
+    label { font-size: 13px; margin-bottom: 4px; }
+  }
+
+  @media (max-height: 700px) and (min-width: 861px) {
+    .hint, footer { display: none; }
+    #talk { width: 72px; height: 72px; font-size: 32px; }
+    #describe { min-height: 60px; font-size: 21px; }
+    .col { gap: 12px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true">S</div>
+  <h1>SceneVoice</h1>
+  <span class="badge">Research prototype - not a safety aid</span>
+</header>
+
+<main>
+  <section class="card" aria-label="Photo input">
+    <h2>Photo Input</h2>
+    <div id="livebadge" style="display:none">&#9679; LIVE - Camera Active</div>
+    <div id="camplaceholder">Camera preview will appear here.<br>Tap hands-free or Turn camera on.</div>
+    <img id="preview" alt="Uploaded photo preview" style="display:none">
+    <video id="camera" autoplay playsinline muted aria-label="Camera preview"></video>
+    <div class="btnrow">
+      <button id="camerabtn" type="button">Turn camera on</button>
+      <button id="uploadbtn" type="button">Upload photo instead</button>
+      <input type="file" id="photo" accept="image/*" hidden>
+    </div>
+    <p class="hint">Accepted: JPG, PNG. The photo stays on this device.
+      SceneVoice can make mistakes. Never rely on it to judge whether
+      a path or crossing is safe.</p>
+  </section>
+
+  <div class="col">
+    <div id="status" role="status" aria-live="polite">Ready</div>
+
+    <div class="actionrow">
+      <button id="describe" type="button">Describe</button>
+      <button id="handsfree" type="button" style="min-height:52px;font-size:17px;font-weight:800;background:var(--accent);color:#fff;border:none;">
+        Hands-free</button>
+    </div>
+    <div>
+      <div class="talklabel" id="handsfreehint">One tap allows microphone and camera, then just speak. It describes what the camera sees. No button before each command.</div>
+    </div>
+    <div>
+      <button id="talk" type="button" aria-label="Hold to speak">&#127908;</button>
+      <div class="talklabel">Or hold to speak</div>
+    </div>
+
+    <div class="typerow">
+      <input type="text" id="typed"
+             placeholder="Or type: give me a quick summary"
+             aria-label="Type a command or question">
+      <button id="sendtyped" type="button">Send</button>
+    </div>
+
+    <section class="card" aria-label="Intent detected">
+      <h2>Intent detected</h2>
+      <div class="chips">
+        <span class="chip dim" id="chip-intent">Intent: waiting</span>
+        <span class="chip dim" id="chip-mode">Mode: waiting</span>
+        <span class="chip dim" id="chip-keywords">Keywords: none yet</span>
+      </div>
+      <div id="heard" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-label="What SceneVoice said">
+      <h2>What SceneVoice said</h2>
+      <div id="transcript" aria-live="polite"></div>
+      <div class="audiorow">
+        <button id="stop" type="button" aria-label="Stop speaking">&#9632;</button>
+        <div id="wave" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <div class="controls">
+      <div>
+        <label for="mode">Description length</label>
+        <select id="mode">
+          <option value="glance" selected>Glance (short)</option>
+          <option value="detail">Detail (longer)</option>
+        </select>
+      </div>
+      <div>
+        <label for="rate">Speaking rate</label>
+        <select id="rate">
+          <option value="0.75">Slower</option>
+          <option value="1" selected>Normal</option>
+          <option value="1.25">Faster</option>
+          <option value="1.5">Much faster</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>Outputs are AI-generated. Review for accuracy. Everything runs
+  locally on this device.</footer>
+
+<script>
+"use strict";
+var statusEl = document.getElementById('status');
+var transcriptEl = document.getElementById('transcript');
+var heardEl = document.getElementById('heard');
+var waveEl = document.getElementById('wave');
+for (var i = 0; i < 42; i++) {
+  var bar = document.createElement('span');
+  bar.style.height = (8 + Math.abs(Math.sin(i * 1.7)) * 30) + 'px';
+  bar.style.animationDelay = (i * 0.045) + 's';
+  waveEl.appendChild(bar);
+}
+var ws = null;
+var audioQueue = [];
+var playing = false;
+var currentAudio = null;
+var uploadedDataUrl = null;
+var useTestImage = false;
+var cameraOn = false;
+
+var localSpeaking = false;
+var pendingDoneText = null;
+var pendingGateReopen = false;
+var lastSpeechEndAt = 0;
+// Half-duplex mic gate: once a command is captured, the microphone
+// track is disabled while the system processes and speaks its
+// feedback, then re-enabled. This stops echo, self-triggering and
+// overlapping commands. A safety timeout always reopens the mic.
+var micGate = { processing: false, timer: null };
+function setMicEnabled(on) {
+  if (typeof hf !== 'undefined' && hf.stream) {
+    hf.stream.getAudioTracks().forEach(function (t) { t.enabled = on; });
+  }
+}
+function closeMicGate() {
+  micGate.processing = true;
+  setMicEnabled(false);
+  clearTimeout(micGate.timer);
+  micGate.timer = setTimeout(openMicGate, 90000);
+}
+function openMicGate() {
+  micGate.processing = false;
+  clearTimeout(micGate.timer);
+  setMicEnabled(true);
+}
+function anySpeechActive() {
+  return playing || audioQueue.length > 0 || localSpeaking ||
+    (performance.now() - lastSpeechEndAt < 1200);
+}
+function speakLocal(text) {
+  // Client-side errors use the browser voice, since the server
+  // may be unreachable. It shares one channel with the Piper
+  // voice: starting either cancels the other, so two messages
+  // can never talk over each other.
+  try {
+    stopAudio();
+    window.speechSynthesis.cancel();
+    var plain = text.replace(/[^a-zA-Z0-9 ,.'?!-]/g, ' ')
+                    .replace(/\s+/g, ' ').trim();
+    if (plain.length > 220) { plain = plain.slice(0, 220); }
+    var u = new SpeechSynthesisUtterance(plain);
+    u.rate = 1.0;
+    localSpeaking = true;
+    u.onend = u.onerror = function () {
+      localSpeaking = false;
+      lastSpeechEndAt = performance.now();
+    };
+    window.speechSynthesis.speak(u);
+  } catch (e) { localSpeaking = false; }
+}
+function setStatus(text, kind) {
+  if (kind === 'error') { speakLocal(text); }
+  statusEl.textContent = text;
+  statusEl.className = kind || '';
+}
+function beep() {
+  try {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.frequency.value = 880; gain.gain.value = 0.08;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.12);
+  } catch (e) { /* earcon is best effort */ }
+}
+function playNext() {
+  if (playing || !audioQueue.length) {
+    if (!audioQueue.length) { waveEl.className = ''; }
+    return;
+  }
+  playing = true;
+  waveEl.className = 'playing';
+  try { window.speechSynthesis.cancel(); } catch (e) {}
+  localSpeaking = false;
+  var item = audioQueue.shift();
+  var audio = new Audio('data:audio/wav;base64,' + item);
+  currentAudio = audio;
+  audio.onended = function () {
+    playing = false; currentAudio = null;
+    lastSpeechEndAt = performance.now();
+    if (!audioQueue.length && (pendingDoneText || pendingGateReopen)) {
+      if (pendingDoneText) { setStatus(pendingDoneText); }
+      pendingDoneText = null;
+      pendingGateReopen = false;
+      setTimeout(openMicGate, 1200);
+    }
+    playNext();
+  };
+  audio.onerror = function () {
+    playing = false; currentAudio = null;
+    lastSpeechEndAt = performance.now();
+    if (!audioQueue.length && pendingGateReopen) {
+      pendingGateReopen = false;
+      setTimeout(openMicGate, 1200);
+    }
+    playNext();
+  };
+  audio.play();
+}
+function stopAudio() {
+  audioQueue = [];
+  try { window.speechSynthesis.cancel(); } catch (e) {}
+  localSpeaking = false;
+  lastSpeechEndAt = performance.now();
+  if (currentAudio) {
+    try { currentAudio.pause(); } catch (e) { /* best effort */ }
+    currentAudio = null;
+  }
+  playing = false;
+  waveEl.className = '';
+}
+function setChip(id, text, active) {
+  var el = document.getElementById(id);
+  el.textContent = text;
+  el.className = active ? 'chip' : 'chip dim';
+}
+function connect() {
+  var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(proto + '//' + location.host + '/ws');
+  ws.onopen = function () {
+    setStatus((typeof hf !== 'undefined' && hf.on) ?
+      'Reconnected. Listening hands-free.' : 'Ready');
+  };
+  ws.onmessage = function (event) {
+    var msg = JSON.parse(event.data);
+    if (msg.type === 'status') { setStatus(msg.text, 'busy'); }
+    if (msg.type === 'status_audio' || msg.type === 'sentence') {
+      audioQueue.push(msg.audio_b64); playNext();
+    }
+    if (msg.type === 'sentence') {
+      transcriptEl.textContent +=
+        (transcriptEl.textContent ? ' ' : '') + msg.text;
+      setStatus('Speaking', 'busy');
+    }
+    if (msg.type === 'done') {
+      pendingDoneText = 'Done - ' +
+        msg.timing.time_to_first_audio_file_s + 's to first audio';
+      if (!playing && !audioQueue.length) {
+        setStatus(pendingDoneText);
+        pendingDoneText = null;
+        setTimeout(openMicGate, 1200);
+      } else {
+        setStatus('Describing', 'busy');
+      }
+    }
+    if (msg.type === 'stopped') { setStatus('Stopped'); openMicGate(); }
+    if (msg.type === 'frame_gate') {
+      setStatus(msg.text, 'busy');
+      // The gate advice is the whole answer and no 'done'
+      // follows it, so reopen the mic once it has been spoken.
+      pendingGateReopen = true;
+      if (!playing && !audioQueue.length) {
+        pendingGateReopen = false;
+        setTimeout(openMicGate, 1200);
+      }
+    }
+    if (msg.type === 'turn_complete') {
+      // Server terminal signal for turns with no 'done', such
+      // as frame-gate advice, help, repeat and rate changes.
+      if (!playing && !audioQueue.length) {
+        setTimeout(openMicGate, 1200);
+      } else {
+        pendingGateReopen = true;
+      }
+    }
+    if (msg.type === 'speech_result') {
+      var intent = msg.intent || {};
+      heardEl.textContent = 'Heard: "' + (msg.transcript || '(nothing)') + '"';
+      setChip('chip-intent',
+              'Intent: ' + (intent.intent || msg.command || 'question'),
+              true);
+      setChip('chip-mode',
+              'Mode: ' + (intent.mode || 'question'), !!intent.mode);
+      setChip('chip-keywords',
+              'Keywords: ' + ((intent.keywords && intent.keywords.length) ?
+                intent.keywords.join(', ') : 'none'),
+              !!(intent.keywords && intent.keywords.length));
+      if (msg.error) { setStatus(msg.error, 'busy'); setTimeout(openMicGate, 1200); }
+      else {
+        // Acknowledge only a real command, intent or question.
+        // Background sound that merely reached the recogniser
+        // gets no spoken response at all.
+        var addressed = msg.command || intent.keywords &&
+          intent.keywords.length ||
+          (intent.intent && intent.intent !== 'question') ||
+          /\b(what|where|who|how|is there|are there|can you)\b/i
+            .test(msg.transcript || '') ||
+          /^\s*(is|are|was|were|can|could|do|does|did|will|would|should|has|have)\b/i
+            .test(msg.transcript || '');
+        if (addressed) {
+          setStatus('Working on it', 'busy');
+          speakLocal('Working on it.');
+        } else {
+          setStatus('Listening hands-free. Say a command or question.');
+          openMicGate();
+        }
+      }
+    }
+    if (msg.type === 'error') { setStatus(msg.text, 'busy'); setTimeout(openMicGate, 1200); }
+  };
+  ws.onclose = function () {
+    // Auto-reconnect: a blind user cannot hunt for a reload
+    // button, and a server restart must not strand them.
+    setStatus('Connection lost. Reconnecting automatically.', 'error');
+    setTimeout(connect, 2000);
+  };
+}
+function scenePayload(base) {
+  var video = document.getElementById('camera');
+  if (cameraOn && video.srcObject && video.videoWidth) {
+    var canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    base.image_data_url = canvas.toDataURL('image/jpeg', 0.85);
+    return base;
+  }
+  if (uploadedDataUrl) { base.image_data_url = uploadedDataUrl; return base; }
+  base.no_image = true;
+  return base;
+}
+function hasScene() {
+  var video = document.getElementById('camera');
+  return (cameraOn && video.srcObject && video.videoWidth) || uploadedDataUrl;
+}
+function describe() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    setStatus('Not connected yet.', 'error'); return;
+  }
+  if (!hasScene()) {
+    setStatus('No scene yet. Turn the camera on or upload a photo first.', 'error');
+    return;
+  }
+  beep();
+  transcriptEl.textContent = '';
+  stopAudio();
+  setStatus('Working', 'busy');
+  ws.send(JSON.stringify(scenePayload({
+    type: 'describe',
+    mode: document.getElementById('mode').value,
+    rate: parseFloat(document.getElementById('rate').value)
+  })));
+}
+function sendTyped() {
+  var text = document.getElementById('typed').value.trim();
+  if (!text) { setStatus('Type a command first.', 'error'); return; }
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    setStatus('Not connected yet.', 'error'); return;
+  }
+  transcriptEl.textContent = '';
+  stopAudio();
+  setStatus('Working', 'busy');
+  ws.send(JSON.stringify(scenePayload({
+    type: 'text', text: text,
+    rate: parseFloat(document.getElementById('rate').value)
+  })));
+}
+document.getElementById('describe').addEventListener('click', describe);
+document.getElementById('sendtyped').addEventListener('click', sendTyped);
+document.getElementById('typed').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') { sendTyped(); }
+});
+document.getElementById('stop').addEventListener('click', function () {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'stop' }));
+  }
+  stopAudio();
+  setStatus('Stopped');
+});
+document.getElementById('uploadbtn').addEventListener('click', function () {
+  document.getElementById('photo').click();
+});
+document.getElementById('photo').addEventListener('change', function (event) {
+  var file = event.target.files[0];
+  if (!file) { return; }
+  var reader = new FileReader();
+  reader.onload = function () {
+    uploadedDataUrl = reader.result;
+    var pv = document.getElementById('preview'); pv.src = reader.result; pv.style.display = 'block';
+    document.getElementById('camplaceholder').style.display = 'none';
+      document.getElementById('livebadge').style.display = 'block';
+    setStatus('Photo loaded. Press Describe, speak, or type.');
+  };
+  reader.readAsDataURL(file);
+});
+function startCamera() {
+  if (cameraOn) { return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setStatus('Camera not available in this browser. Upload a photo instead.', 'error');
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+    .then(function (stream) {
+      var video = document.getElementById('camera');
+      video.srcObject = stream;
+      video.style.display = 'block';
+      document.getElementById('camplaceholder').style.display = 'none';
+      document.getElementById('preview').style.display = 'none';
+      cameraOn = true;
+      document.getElementById('camerabtn').textContent = 'Camera on';
+    })
+    .catch(function () {
+      setStatus('Camera permission denied. Upload a photo instead.', 'error');
+    });
+}
+document.getElementById('camerabtn').addEventListener('click', startCamera);
+var recorder = null;
+var recordedChunks = [];
+var talkBtn = document.getElementById('talk');
+function startTalk() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setStatus('Microphone not available in this browser.', 'error'); return;
+  }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    recordedChunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = function (e) { recordedChunks.push(e.data); };
+    recorder.onstop = function () {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      talkBtn.className = '';
+      var blob = new Blob(recordedChunks, { type: recorder.mimeType });
+      var reader = new FileReader();
+      reader.onload = function () {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          transcriptEl.textContent = '';
+          stopAudio();
+          ws.send(JSON.stringify(scenePayload({
+            type: 'speech',
+            audio_b64: reader.result.slice(reader.result.indexOf(',') + 1),
+            rate: parseFloat(document.getElementById('rate').value)
+          })));
+          setStatus('Working', 'busy');
+        }
+      };
+      reader.readAsDataURL(blob);
+    };
+    recorder.start();
+    talkBtn.className = 'listening';
+    setStatus('Listening. Release to send.', 'busy');
+  }).catch(function () {
+    setStatus('Microphone not available.', 'error');
+  });
+}
+function stopTalk() {
+  if (recorder && recorder.state === 'recording') { recorder.stop(); }
+}
+talkBtn.addEventListener('mousedown', startTalk);
+talkBtn.addEventListener('mouseup', stopTalk);
+talkBtn.addEventListener('mouseleave', stopTalk);
+talkBtn.addEventListener('touchstart', function (e) {
+  e.preventDefault(); startTalk();
+});
+talkBtn.addEventListener('touchend', function (e) {
+  e.preventDefault(); stopTalk();
+});
+document.addEventListener('keydown', function (event) {
+  if (event.code === 'Space' && event.target === document.body) {
+    event.preventDefault(); describe();
+  }
+});
+// Hands-free listening: continuous microphone with voice activity
+// detection in the browser. Speech is segmented locally, sent to
+// the local recogniser only when an utterance ends, and the server
+// ignores anything that is not a command, intent or question, so
+// ordinary conversation does not trigger descriptions. Listening
+// pauses while SceneVoice itself is speaking, so it never hears
+// its own voice. One tap is required by the browser to grant
+// microphone permission; after that, no button is needed.
+var hf = { on: false, stream: null, ctx: null, analyser: null,
+           recorder: null, chunks: [], speaking: false,
+           silenceSince: 0, startedAt: 0, raf: 0 };
+function hfSend(blob) {
+  var reader = new FileReader();
+  reader.onload = function () {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      transcriptEl.textContent = '';
+      beep();
+      closeMicGate();
+      ws.send(JSON.stringify(scenePayload({
+        type: 'speech', hands_free: true,
+        audio_b64: reader.result.slice(reader.result.indexOf(',') + 1),
+        rate: parseFloat(document.getElementById('rate').value)
+      })));
+      setStatus('Working', 'busy');
+    }
+  };
+  reader.readAsDataURL(blob);
+}
+function hfLoop() {
+  if (!hf.on) { return; }
+  var data = new Uint8Array(hf.analyser.fftSize);
+  hf.analyser.getByteTimeDomainData(data);
+  var sum = 0;
+  for (var i = 0; i < data.length; i++) {
+    var v = (data[i] - 128) / 128;
+    sum += v * v;
+  }
+  var rms = Math.sqrt(sum / data.length);
+  var now = performance.now();
+  var ttsPlaying = anySpeechActive();
+  if (!hf.speaking && rms > 0.028 && !ttsPlaying && !micGate.processing) {
+    hf.speaking = true;
+    hf.startedAt = now;
+    hf.silenceSince = 0;
+    hf.chunks = [];
+    var audioOnly = new MediaStream(hf.stream.getAudioTracks());
+    hf.recorder = new MediaRecorder(audioOnly);
+    hf.recorder.ondataavailable = function (e) { hf.chunks.push(e.data); };
+    hf.recorder.onstop = function () {
+      var blob = new Blob(hf.chunks, { type: hf.recorder.mimeType });
+      if (blob.size > 2500) { hfSend(blob); }
+    };
+    hf.recorder.start();
+    talkBtn.className = 'listening';
+    setStatus('Listening...', 'busy');
+  } else if (hf.speaking) {
+    if (anySpeechActive()) {
+      hf.speaking = false;
+      talkBtn.className = '';
+      if (hf.recorder && hf.recorder.state === 'recording') {
+        hf.recorder.onstop = null;
+        hf.recorder.stop();
+      }
+    }
+    if (rms > 0.018) { hf.silenceSince = 0; }
+    else if (!hf.silenceSince) { hf.silenceSince = now; }
+    var longEnough = now - hf.startedAt > 600;
+    var silenceDone = hf.silenceSince && now - hf.silenceSince > 900;
+    var tooLong = now - hf.startedAt > 15000;
+    if ((longEnough && silenceDone) || tooLong) {
+      hf.speaking = false;
+      talkBtn.className = '';
+      if (hf.recorder && hf.recorder.state === 'recording') {
+        hf.recorder.stop();
+      }
+    }
+  }
+  hf.raf = requestAnimationFrame(hfLoop);
+}
+function hfStop() {
+  hf.on = false;
+  cancelAnimationFrame(hf.raf);
+  if (hf.recorder && hf.recorder.state === 'recording') {
+    hf.recorder.onstop = null;
+    hf.recorder.stop();
+  }
+  if (hf.stream) { hf.stream.getTracks().forEach(function (t) { t.stop(); }); }
+  var v = document.getElementById('camera');
+  if (v.srcObject) {
+    v.srcObject.getTracks().forEach(function (t) { t.stop(); });
+    v.srcObject = null;
+  }
+  cameraOn = false;
+  document.getElementById('camerabtn').textContent = 'Turn camera on';
+  if (hf.ctx) { hf.ctx.close(); }
+  talkBtn.className = '';
+  document.getElementById('handsfree').textContent =
+    'Turn on hands-free listening';
+  setStatus('Hands-free off. Ready.');
+}
+function hfStart() {
+  if (hf.on) { return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setStatus('Microphone not available in this browser.', 'error'); return;
+  }
+  var oldVideo = document.getElementById('camera');
+  if (oldVideo.srcObject) {
+    oldVideo.srcObject.getTracks().forEach(function (t) { t.stop(); });
+    oldVideo.srcObject = null;
+    cameraOn = false;
+  }
+  navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true },
+      video: { facingMode: 'environment' } })
+    .then(function (stream) {
+      hf.stream = stream;
+      var video = document.getElementById('camera');
+      video.srcObject = stream;
+      video.style.display = 'block';
+      document.getElementById('camplaceholder').style.display = 'none';
+      document.getElementById('preview').style.display = 'none';
+      cameraOn = true;
+      document.getElementById('camerabtn').textContent = 'Camera on';
+      hf.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var source = hf.ctx.createMediaStreamSource(stream);
+      hf.analyser = hf.ctx.createAnalyser();
+      hf.analyser.fftSize = 2048;
+      source.connect(hf.analyser);
+      hf.on = true;
+      document.getElementById('handsfree').textContent =
+        'Hands-free listening ON - tap to turn off';
+      setStatus('Listening hands-free. Say a command or question, no button needed.');
+      hfLoop();
+    })
+    .catch(function (err) {
+      setStatus('I need microphone and camera permission. Click the ' +
+        'icon at the left of the address bar, allow both, then tap ' +
+        'hands-free again. (' + (err && err.name ? err.name : 'error') +
+        ')', 'error');
+    });
+}
+document.getElementById('handsfree').addEventListener('click', function () {
+  if (hf.on) { hfStop(); return; }
+  hfStart();
+});
+connect();
+/* Hands-free is the default: if mic and camera permission was
+   already granted on a previous visit, start listening on load
+   with no tap at all. First visit still needs one tap, that is a
+   browser security rule. Announce readiness aloud either way. */
+if (navigator.permissions && navigator.permissions.query) {
+  Promise.all([
+    navigator.permissions.query({ name: 'microphone' }),
+    navigator.permissions.query({ name: 'camera' })
+  ]).then(function (res) {
+    if (res[0].state === 'granted' && res[1].state === 'granted') {
+      hfStart();
+      setTimeout(function () {
+        speakLocal('SceneVoice ready. Listening hands-free.');
+      }, 1200);
+    } else {
+      setStatus('Tap Hands-free once to allow microphone and camera. After that it starts by itself.');
+    }
+  }).catch(function () { /* older browser: manual tap still works */ });
+}
+</script>
+</body>
+</html>

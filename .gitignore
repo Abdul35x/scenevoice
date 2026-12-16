@@ -1,0 +1,6 @@
+UPLOAD_COMMANDS.txt
+__pycache__/
+*.pyc
+models/
+*.gguf
+.env
